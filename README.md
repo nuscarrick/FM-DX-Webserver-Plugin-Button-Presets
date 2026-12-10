@@ -1,20 +1,15 @@
 # Preset Buttons plugin for FM-DX Webserver
 
-This plugin allows locally-stored frequency presets, displayed below general FM-DX Webserver containers.
+Version 1.1 (RadioDataCenter): the FMSCAN preset bar only.
 
-![button-presets](https://github.com/user-attachments/assets/999726ed-db94-456a-9f53-2620085ca518)
+- One bar of 10 buttons under the tuner panel: assigned favorites from the portal (locked) and the user's own presets, stored on the portal per user and tuner (not in the browser).
+- Click a button to tune; right-click (long press on touch) on an own preset or an empty box to save the current frequency, delete, or cancel.
+- Needs an FMSCAN tuner: the tuner's `web/js/user-presets.js` provides `window.fmscanPresets`. Without it the plugin logs a warning and shows nothing.
+- The original plugin's local banks, logos, import/export, help popup and update check were removed (they never ran on FMSCAN tuners). The history of the original plugin (by AmateurAudioDude, MIT) follows below.
 
-* [Download the latest zip file](https://github.com/AmateurAudioDude/FM-DX-Webserver-Plugin-Button-Presets/archive/refs/heads/main.zip)
-* Transfer `ButtonPresets` folder, and `ButtonPresets.js` to FM-DX Webserver `plugins` folder
-* Restart FM-DX Webserver if required
-* Login to Adminstrator Panel and enable plugin
+On FMSCAN tuners the plugin is deployed by the tuner repository (fm-dx-webserver): `plugin_sources/FM-DX-Webserver-Plugin-Button-Presets` is this repository as a submodule, `update_plugins.sh` copies `ButtonPresets.js` and the `ButtonPresets` folder into `plugins/`.
 
-> [!IMPORTANT]
-> When updating from a previous version, make sure to copy your settings to a text editor beforehand so you can easily paste them after the update. Also, ensure that the new setting `allowCustomFont` is included.
-
-#### Configuration options found in `pluginButtonPresets.js`
-
-![popup](https://github.com/user-attachments/assets/ad910fdb-ae7d-4b4c-aea4-9e6acfd13b56)
+## History of the original plugin
 
 v1.3.5
 ------
