@@ -50,7 +50,42 @@ function antenna() {
   }
   return null;
 }
-function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+// The Save / Delete / Cancel menu floats above the pressed button (position: fixed, outside the page
+// flow), so opening it no longer makes the page taller. It closes on Escape, a press outside it, scrolling
+// or resizing.
+let menuCleanup = null;
+function closeMenu() {
+  if (menuCleanup) { menuCleanup(); menuCleanup = null; }
+  if (menu) { menu.remove(); menu = null; }
+}
+function placeMenu(anchorButton) {
+  const gap = 8;
+  const margin = 8;
+  const box = anchorButton.getBoundingClientRect();
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  // Above the button (the bar sits at the bottom of the page); below it only when there is no room above.
+  let top = box.top - height - gap;
+  if (top < margin) top = Math.min(box.bottom + gap, window.innerHeight - height - margin);
+  const left = Math.min(Math.max(box.left + box.width / 2 - width / 2, margin), window.innerWidth - width - margin);
+  menu.style.top = Math.round(Math.max(top, margin)) + 'px';
+  menu.style.left = Math.round(left) + 'px';
+}
+function watchMenu(anchorButton) {
+  const outside = event => { if (menu && !menu.contains(event.target) && !anchorButton.contains(event.target)) closeMenu(); };
+  const key = event => { if (event.key === 'Escape') { closeMenu(); anchorButton.focus(); } };
+  const away = () => closeMenu();
+  document.addEventListener('pointerdown', outside, true);
+  document.addEventListener('keydown', key, true);
+  window.addEventListener('scroll', away, true);
+  window.addEventListener('resize', away);
+  menuCleanup = () => {
+    document.removeEventListener('pointerdown', outside, true);
+    document.removeEventListener('keydown', key, true);
+    window.removeEventListener('scroll', away, true);
+    window.removeEventListener('resize', away);
+  };
+}
 async function mutate(input, context) {
   closeMenu();
   if (busy || !latest.presetsAvailable || context !== latest.presetContext?.userId) return;
@@ -68,16 +103,21 @@ async function mutate(input, context) {
     toast(false, messages[error.message] || tr('presets.failed', 'Preset update could not be confirmed. Reload the list before trying again.'));
   } finally { busy = false; render(); }
 }
-function edit(row) {
+function edit(row, anchorButton) {
   if (row?.assigned || busy || !latest.presetsAvailable) return;
   closeMenu();
   const identity = latest.presetContext.userId;
   menu = document.createElement('div');
   menu.setAttribute('role', 'dialog');
   menu.setAttribute('aria-label', tr('plugin.buttonPresets.title', 'Presets'));
-  menu.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;width:100%;padding:8px';
+  menu.id = 'plugin-button-presets-menu';
+  menu.style.cssText = 'position:fixed;z-index:10000;display:flex;flex-direction:column;gap:6px;padding:8px;'
+    + 'min-width:200px;max-width:calc(100vw - 16px);box-sizing:border-box;border-radius:15px;'
+    + 'background:var(--color-1-transparent, rgba(0,0,0,.8));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);'
+    + 'box-shadow:0 6px 24px rgba(0,0,0,.45);visibility:hidden;top:0;left:0';
   const action = (label, callback) => {
     const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
+    button.style.cssText = 'width:100%;min-height:40px;margin:0;padding:8px 16px;white-space:nowrap;border-radius:10px';
     button.addEventListener('click', callback); menu.appendChild(button); return button;
   };
   action(tr('presets.saveCurrent', 'Save current frequency'), () => {
@@ -96,9 +136,12 @@ function edit(row) {
       image_url: presets.safeImage(image?.getAttribute('src')) }, identity);
   });
   if (row) action(tr('presets.delete', 'Delete preset'), () => mutate({ action: 'delete', position: row.position }, identity));
-  action(tr('common.cancel', 'Cancel'), closeMenu);
-  bar.appendChild(menu);
-  menu.firstChild.focus();
+  action(tr('common.cancel', 'Cancel'), () => { closeMenu(); anchorButton?.focus(); });
+  document.body.appendChild(menu);
+  if (anchorButton) placeMenu(anchorButton);
+  menu.style.visibility = '';
+  watchMenu(anchorButton || bar);
+  menu.firstChild.focus({ preventScroll: true });
 }
 function recall(row) {
   if (!row || !latest.presetsAvailable || window.socket?.readyState !== WebSocket.OPEN) return;
@@ -122,17 +165,17 @@ function render() {
     const frequency = document.createElement('div'); frequency.textContent = row ? (row.frequency_khz / 1000).toFixed(3) : '—'; button.appendChild(frequency);
     let timer = null; let held = false;
     button.addEventListener('click', () => { if (!held) recall(row); held = false; });
-    button.addEventListener('contextmenu', event => { event.preventDefault(); edit(row); });
+    button.addEventListener('contextmenu', event => { event.preventDefault(); edit(row, button); });
     button.addEventListener('pointerdown', event => {
       held = false;
-      if (event.pointerType !== 'mouse' && !row?.assigned) timer = setTimeout(() => { held = true; edit(row); }, 500);
+      if (event.pointerType !== 'mouse' && !row?.assigned) timer = setTimeout(() => { held = true; edit(row, button); }, 500);
     });
     const cancel = () => { clearTimeout(timer); timer = null; };
     button.addEventListener('pointerup', cancel);
     button.addEventListener('pointerleave', cancel);
     button.addEventListener('pointercancel', () => { cancel(); held = true; });
     button.addEventListener('keydown', event => {
-      if (event.key === 'F10' && event.shiftKey) { event.preventDefault(); edit(row); }
+      if (event.key === 'F10' && event.shiftKey) { event.preventDefault(); edit(row, button); }
       if (event.key === 'Escape') closeMenu();
     });
     bar.appendChild(button);
