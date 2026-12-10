@@ -26,7 +26,7 @@ if (window.fmscanPresets) {
   const text = id => document.getElementById(id)?.textContent?.trim() || '';
   const tr = (key, fallback) => typeof t === 'function' ? t(key, fallback) : fallback;
   function toast(ok, message) {
-    if (typeof sendToast === 'function') sendToast(ok ? 'success' : 'warning', tr('plugin.buttonPresets', 'Presets'), message, false, false);
+    if (typeof sendToast === 'function') sendToast(ok ? 'success' : 'warning', tr('plugin.buttonPresets.title', 'Presets'), message, false, false);
   }
   function antenna() {
     const input = document.querySelector('.data-ant input');
@@ -57,13 +57,13 @@ if (window.fmscanPresets) {
       toast(false, messages[error.message] || tr('presets.failed', 'Preset update could not be confirmed. Reload the list before trying again.'));
     } finally { busy = false; render(); }
   }
-  function edit(row, index, assignedCount) {
+  function edit(row) {
     if (row?.assigned || busy || !latest.presetsAvailable) return;
     closeMenu();
     const identity = latest.presetContext.userId;
     menu = document.createElement('div');
     menu.setAttribute('role', 'dialog');
-    menu.setAttribute('aria-label', tr('plugin.buttonPresets', 'Presets'));
+    menu.setAttribute('aria-label', tr('plugin.buttonPresets.title', 'Presets'));
     menu.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;width:100%;padding:8px';
     const action = (label, callback) => {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
@@ -74,10 +74,12 @@ if (window.fmscanPresets) {
       if (!Number.isInteger(frequency) || frequency < 64000 || frequency > 108000) {
         toast(false, tr('presets.invalidFrequency', 'No valid FM frequency to save.')); return;
       }
+      const position = presets.savePosition(row, latest.assignedFavorites, latest.userPresets);
+      if (position === null) { toast(false, tr('presets.full', 'All preset slots are in use. Delete a preset first.')); return; }
       const station = document.getElementById('data-station-name');
       const ps = text('data-ps');
       const image = document.querySelector('#station-logo img, img#station-logo');
-      mutate({ action: 'save', position: index - assignedCount, frequency_khz: frequency,
+      mutate({ action: 'save', position, frequency_khz: frequency,
         antenna: antenna(), ps: ps.slice(0, 16),
         label: (station?.offsetParent !== null && station?.textContent?.trim() || ps).slice(0, 255),
         image_url: presets.safeImage(image?.getAttribute('src')) }, identity);
@@ -95,7 +97,6 @@ if (window.fmscanPresets) {
   function render() {
     closeMenu(); bar.replaceChildren();
     const rows = presets.layout(latest.assignedFavorites, latest.userPresets);
-    const assignedCount = latest.assignedFavorites.length;
     for (let index = 0; index < 10; index++) {
       const row = rows[index];
       const button = document.createElement('button'); button.type = 'button';
@@ -110,17 +111,17 @@ if (window.fmscanPresets) {
       const frequency = document.createElement('div'); frequency.textContent = row ? (row.frequency_khz / 1000).toFixed(3) : '—'; button.appendChild(frequency);
       let timer = null; let held = false;
       button.addEventListener('click', () => { if (!held) recall(row); held = false; });
-      button.addEventListener('contextmenu', event => { event.preventDefault(); edit(row, index, assignedCount); });
+      button.addEventListener('contextmenu', event => { event.preventDefault(); edit(row); });
       button.addEventListener('pointerdown', event => {
         held = false;
-        if (event.pointerType !== 'mouse' && !row?.assigned) timer = setTimeout(() => { held = true; edit(row, index, assignedCount); }, 500);
+        if (event.pointerType !== 'mouse' && !row?.assigned) timer = setTimeout(() => { held = true; edit(row); }, 500);
       });
       const cancel = () => { clearTimeout(timer); timer = null; };
       button.addEventListener('pointerup', cancel);
       button.addEventListener('pointerleave', cancel);
       button.addEventListener('pointercancel', () => { cancel(); held = true; });
       button.addEventListener('keydown', event => {
-        if (event.key === 'F10' && event.shiftKey) { event.preventDefault(); edit(row, index, assignedCount); }
+        if (event.key === 'F10' && event.shiftKey) { event.preventDefault(); edit(row); }
         if (event.key === 'Escape') closeMenu();
       });
       bar.appendChild(button);
@@ -2050,18 +2051,18 @@ function executeInfoCode() {
     let bankText = `<b>${bankName}</b> `;
     let bankQuantityText = '.';
     if (bankMenuLocation.includes('top')) bankText = '';
-    if (bankQuantity > 3) bankQuantityText = ', etc...';
+    if (bankQuantity > 3) bankQuantityText = t('plugin.buttonPresets.helpBanksMore', ', etc...');
     const popupId = "#popup-panel-mobile-settings";
     const newTitle = t('plugin.buttonPresets.presetButtons');
-    const newContent = `<p style=\"text-align: center;\"><i>Bu özellik, banka başına 10 ön ayar olmak üzere en fazla ${bankQuantity * 10} ön ayar depolamanıza olanak tanır.
-    Bir frekansı depolamak için:</i>
+    const newContent = `<p style=\"text-align: center;\"><i>${t('plugin.buttonPresets.helpIntro', 'This feature lets you store up to {total} presets, 10 per bank.').replace('{total}', bankQuantity * 10)}
+    ${t('plugin.buttonPresets.helpStoreFrequency', 'To store a frequency:')}</i>
 
     ${t('plugin.buttonPresets.alertExecuteIconInfo1')}
     ${t('plugin.buttonPresets.alertExecuteIconInfo2')}
     ${t('plugin.buttonPresets.alertExecuteIconInfo3')}
     ${t('plugin.buttonPresets.alertExecuteIconInfo4')}
 
-    Banklar <i>A</i>, <i>B</i> veya <i>C</i>${bankQuantityText} arasından seçim yapmak için ${bankText} açılır menüsünü kullanın
+    ${t('plugin.buttonPresets.helpBanks', 'Use the {bankText}drop-down menu to choose between banks <i>A</i>, <i>B</i> or <i>C</i>{more}').replace('{bankText}', bankText).replace('{more}', bankQuantityText)}
 
     <strong>${t('plugin.buttonPresets.alertExecuteIconInfo5')}</strong>
     </p>`;
