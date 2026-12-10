@@ -1,5 +1,10 @@
 /*
-    Preset Buttons v1.3.5 by AAD
+    Preset Buttons plugin for FM-DX-Webserver (V1.1)
+
+    Author: RadioDataCenter
+    https://github.com/nuscarrick/RadioDataCenter-Button-Presets
+
+    Based on Preset Buttons v1.3.5 by AmateurAudioDude (MIT),
     https://github.com/AmateurAudioDude/FM-DX-Webserver-Plugin-Button-Presets
 */
 
